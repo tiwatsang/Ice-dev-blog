@@ -1,5 +1,7 @@
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import BlogCard from "./ui/BlogCard";
+import { blogPosts } from "@/data/blogPosts";
 import {
   Select,
   SelectContent,
@@ -21,7 +23,7 @@ function ArticleSection() {
           
           {/* 1. ปุ่มหมวดหมู่ (แสดงเฉพาะหน้าจอ Desktop) */}
           <div className="hidden md:flex items-center gap-2 overflow-x-auto">
-            <button className="px-5 py-2.5 rounded-lg bg-[#DAD6D1] text-[#43403B] text-sm font-medium whitespace-nowrap border-none focus:outline-none">
+            <button className="px-5 py-2.5 rounded-lg text-[#75716B] hover:text-[#43403B] text-sm font-medium transition whitespace-nowrap border-none focus:outline-none">
               Highlight
             </button>
             <button className="px-5 py-2.5 rounded-lg text-[#75716B] hover:text-[#43403B] text-sm font-medium transition whitespace-nowrap border-none focus:outline-none">
@@ -63,6 +65,21 @@ function ArticleSection() {
             </Select>
           </div>
 
+        </div>
+
+        {/* 4. วนลูปแสดงการ์ดบทความทั้งหมด 6 ใบ */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+          {blogPosts.map((post) => (
+            <BlogCard
+              key={post.id}
+              image={post.image}
+              category={post.category}
+              title={post.title}
+              description={post.description}
+              author={post.author}
+              date={post.date}
+            />
+          ))}
         </div>
 
       </div>
