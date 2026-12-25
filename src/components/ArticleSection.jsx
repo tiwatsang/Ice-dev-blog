@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -18,10 +19,18 @@ function ArticleSection() {
   const [posts, setPosts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [keyword, setKeyword] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
 
+  // State สำหรับช่องค้นหาและ Dropdown แสดงรายการผลลัพธ์
+  const [keyword, setKeyword] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  const host = ["blog", "post", "project", "api"].join("-");
+  const apiUrl = `https://${host}.vercel.app/posts`;
+
+  // 1. ดึงบทความหลักตาม Category และ Pagination
   useEffect(() => {
     let cancelled = false;
 
@@ -30,21 +39,15 @@ function ArticleSection() {
         setIsLoading(true);
         setError(null);
 
-        const response = await axios.get(
-          "https://blog-post-project-api.vercel.app/posts",
-          {
-            params: {
-              page: currentPage,
-              limit: 6,
-              ...(selectedCategory !== "Highlight" && {
-                category: selectedCategory,
-              }),
-              ...(keyword.trim() !== "" && {
-                keyword: keyword.trim(),
-              }),
-            },
-          }
-        );
+        const response = await axios.get(apiUrl, {
+          params: {
+            page: currentPage,
+            limit: 6,
+            ...(selectedCategory !== "Highlight" && {
+              category: selectedCategory,
+            }),
+          },
+        });
 
         if (cancelled) return;
 
@@ -55,7 +58,6 @@ function ArticleSection() {
           const basePosts = currentPage === 1 ? [] : prevPosts;
           const combined = [...basePosts, ...incomingPosts];
 
-          // กรองบทความซ้ำทั้ง id และ title
           const seenIds = new Set();
           const seenTitles = new Set();
           const uniquePosts = combined.filter((post) => {
@@ -89,7 +91,48 @@ function ArticleSection() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCategory, keyword, currentPage]);
+  }, [selectedCategory, currentPage, apiUrl]);
+
+  // 2. ค้นหาบทความเมื่อพิมพ์ในช่อง Search เพื่อแสดงใน Dropdown
+  useEffect(() => {
+    if (keyword.trim() === "") {
+      setSearchResults([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        setIsSearching(true);
+        const response = await axios.get(apiUrl, {
+          params: {
+            keyword: keyword.trim(),
+          },
+        });
+
+        if (cancelled) return;
+
+        // กรองบทความที่ชื่อซ้ำออกในรายการค้นหา
+        const rawPosts = response.data.posts ?? [];
+        const uniqueResults = rawPosts.filter(
+          (post, index, self) =>
+            index === self.findIndex((item) => item.title === post.title)
+        );
+        setSearchResults(uniqueResults);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) {
+          setIsSearching(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [keyword, apiUrl]);
 
   const formatDate = (date) => {
     return new Date(date).toLocaleDateString("en-GB", {
@@ -134,20 +177,42 @@ function ArticleSection() {
             })}
           </div>
 
-          {/* Search */}
+          {/* Search พร้อม Dropdown รายการผลลัพธ์ */}
           <div className="relative w-full md:w-[320px]">
             <Input
               type="text"
               placeholder="Search"
               value={keyword}
-              onChange={(e) => {
-                setPosts([]);
-                setKeyword(e.target.value);
-                setCurrentPage(1);
-              }}
+              onChange={(e) => setKeyword(e.target.value)}
               className="w-full bg-white text-sm text-[#43403B] placeholder:text-[#75716B] pl-4 pr-10 py-2.5 h-11 rounded-lg border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
             <Search className="w-4 h-4 text-[#75716B] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+
+            {/* กล่องแสดงผลการค้นหา */}
+            {keyword.trim() !== "" && (
+              <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-xl shadow-lg border border-[#EFEEEB] z-30 max-h-72 overflow-y-auto py-2">
+                {isSearching ? (
+                  <p className="px-4 py-2.5 text-sm text-[#75716B]">
+                    Searching...
+                  </p>
+                ) : searchResults.length > 0 ? (
+                  searchResults.map((post) => (
+                    <Link
+                      key={post.id}
+                      to={`/post/${post.id}`}
+                      onClick={() => setKeyword("")}
+                      className="block px-4 py-2.5 text-sm text-[#43403B] hover:bg-[#F9F8F6] transition-colors"
+                    >
+                      {post.title}
+                    </Link>
+                  ))
+                ) : (
+                  <p className="px-4 py-2.5 text-sm text-[#75716B]">
+                    No articles found.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Category สำหรับ Mobile */}
