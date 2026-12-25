@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import BlogCard from "./ui/BlogCard";
-import { blogPosts } from "@/data/blogPosts";
 import {
   Select,
   SelectContent,
@@ -14,20 +14,102 @@ import {
 const categories = ["Highlight", "Cat", "Inspiration", "General"];
 
 function ArticleSection() {
-  // 1. ตั้งค่าเริ่มต้นของ Category เป็น "Highlight"
   const [selectedCategory, setSelectedCategory] = useState("Highlight");
+  const [posts, setPosts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [keyword, setKeyword] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchPosts = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const response = await axios.get(
+          "https://blog-post-project-api.vercel.app/posts",
+          {
+            params: {
+              page: currentPage,
+              limit: 6,
+              ...(selectedCategory !== "Highlight" && {
+                category: selectedCategory,
+              }),
+              ...(keyword.trim() !== "" && {
+                keyword: keyword.trim(),
+              }),
+            },
+          }
+        );
+
+        if (cancelled) return;
+
+        const incomingPosts = response.data.posts ?? [];
+        const totalPages = response.data.totalPages ?? 1;
+
+        setPosts((prevPosts) => {
+          const basePosts = currentPage === 1 ? [] : prevPosts;
+          const combined = [...basePosts, ...incomingPosts];
+
+          // กรองบทความซ้ำทั้ง id และ title
+          const seenIds = new Set();
+          const seenTitles = new Set();
+          const uniquePosts = combined.filter((post) => {
+            if (seenIds.has(post.id) || seenTitles.has(post.title)) {
+              return false;
+            }
+            seenIds.add(post.id);
+            seenTitles.add(post.title);
+            return true;
+          });
+
+          const addedCount = uniquePosts.length - basePosts.length;
+          setHasMore(addedCount > 0 && currentPage < totalPages);
+
+          return uniquePosts;
+        });
+      } catch (err) {
+        if (!cancelled) {
+          setError("ไม่สามารถโหลดบทความได้");
+          console.error(err);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchPosts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCategory, keyword, currentPage]);
+
+  const formatDate = (date) => {
+    return new Date(date).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  };
 
   return (
     <section className="w-full bg-[#F9F8F6] py-8 md:py-12">
       <div className="max-w-7xl mx-auto px-6 md:px-20">
-        
         <h2 className="text-xl md:text-2xl font-bold text-[#43403B] mb-6">
           Latest articles
         </h2>
 
+        {/* Category และ Search */}
         <div className="bg-[#EFEEEB] px-4 py-4 md:px-6 md:py-4 rounded-xl flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
-          
-          {/* 2. ปุ่มหมวดหมู่ (Desktop) ปรับสีและสถานะ disabled ตาม Category ที่เลือก */}
+          {/* Category สำหรับ Desktop */}
           <div className="hidden md:flex space-x-2">
             {categories.map((category) => {
               const isSelected = selectedCategory === category;
@@ -35,10 +117,14 @@ function ArticleSection() {
                 <button
                   key={category}
                   disabled={isSelected}
-                  onClick={() => setSelectedCategory(category)}
+                  onClick={() => {
+                    setPosts([]);
+                    setSelectedCategory(category);
+                    setCurrentPage(1);
+                  }}
                   className={`px-4 py-3 transition-colors rounded-sm text-sm font-medium ${
                     isSelected
-                      ? "bg-[#DAD6D1] text-[#43403B]"
+                      ? "bg-[#DAD6D1] text-[#43403B] cursor-not-allowed"
                       : "text-muted-foreground hover:bg-[#F9F8F6] hover:text-[#43403B]"
                   }`}
                 >
@@ -48,24 +134,34 @@ function ArticleSection() {
             })}
           </div>
 
-          {/* ช่องค้นหา */}
+          {/* Search */}
           <div className="relative w-full md:w-[320px]">
             <Input
               type="text"
               placeholder="Search"
+              value={keyword}
+              onChange={(e) => {
+                setPosts([]);
+                setKeyword(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full bg-white text-sm text-[#43403B] placeholder:text-[#75716B] pl-4 pr-10 py-2.5 h-11 rounded-lg border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
             <Search className="w-4 h-4 text-[#75716B] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
-          {/* 3. Dropdown เลือกหมวดหมู่ (Mobile) เชื่อม State ด้วย value และ onValueChange */}
+          {/* Category สำหรับ Mobile */}
           <div className="md:hidden w-full space-y-1.5">
             <label className="block text-sm font-medium text-[#75716B]">
               Category
             </label>
             <Select
               value={selectedCategory}
-              onValueChange={(value) => setSelectedCategory(value)}
+              onValueChange={(value) => {
+                setPosts([]);
+                setSelectedCategory(value);
+                setCurrentPage(1);
+              }}
             >
               <SelectTrigger className="w-full bg-white text-[#75716B] rounded-lg border-none shadow-none focus:ring-0 focus:ring-offset-0 h-11">
                 <SelectValue placeholder="Highlight" />
@@ -79,24 +175,49 @@ function ArticleSection() {
               </SelectContent>
             </Select>
           </div>
-
         </div>
 
-        {/* รายการการ์ดบทความ */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
-          {blogPosts.map((post) => (
-            <BlogCard
-              key={post.id}
-              image={post.image}
-              category={post.category}
-              title={post.title}
-              description={post.description}
-              author={post.author}
-              date={post.date}
-            />
-          ))}
-        </div>
+        {/* Error */}
+        {error && <p className="text-red-500 mt-8 text-center">{error}</p>}
 
+        {/* ไม่พบบทความ */}
+        {!isLoading && !error && posts.length === 0 && (
+          <p className="text-center mt-8 text-[#75716B]">No articles found.</p>
+        )}
+
+        {/* แสดงบทความ */}
+        {posts.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+            {posts.map((post) => (
+              <BlogCard
+                key={`${selectedCategory}-${post.id}`}
+                image={post.image}
+                category={post.category}
+                title={post.title}
+                description={post.description}
+                author={post.author}
+                date={formatDate(post.date)}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Loading */}
+        {isLoading && (
+          <p className="text-center mt-8 text-[#75716B]">Loading...</p>
+        )}
+
+        {/* View More */}
+        {!isLoading && !error && posts.length > 0 && hasMore && (
+          <div className="flex justify-center mt-10">
+            <button
+              onClick={() => setCurrentPage((prevPage) => prevPage + 1)}
+              className="px-6 py-3 rounded-lg bg-[#43403B] text-white hover:bg-[#625D56] transition-colors"
+            >
+              View More
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
