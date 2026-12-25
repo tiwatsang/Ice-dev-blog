@@ -128,3 +128,27 @@
     @apply font-sans;
     }
 }
+.markdown h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #26231e;
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.markdown p {
+  font-size: 1rem;
+  line-height: 1.75;
+  color: #43403b;
+  margin-bottom: 1rem;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.markdown li {
+  margin-bottom: 0.5rem;
+}
