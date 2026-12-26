@@ -1,9 +1,58 @@
-import { Link } from "react-router-dom";
-import { UserRound, Globe } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  UserRound,
+  Globe,
+  Bell,
+  ChevronDown,
+  User,
+  RotateCcw,
+  SquareArrowOutUpRight,
+  LogOut,
+} from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
+const mockNotifications = [
+  {
+    id: 1,
+    name: "Jacob Jones",
+    action: "commented on your article: The Fascinating World of Cats: Why We Love Our Furry Friends",
+    time: "4 hours ago",
+    avatar: "https://cloudinary.com",
+  },
+  {
+    id: 2,
+    name: "Jacob Jones",
+    action: "liked your article: The Fascinating World of Cats: Why We Love Our Furry Friends",
+    time: "4 hours ago",
+    avatar: "https://cloudinary.com",
+  },
+];
+
 export function NavBar() {
+  const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
+
+  const [isNotiOpen, setIsNotiOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsNotiOpen(false);
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleLogout = () => {
+    setIsMenuOpen(false);
+    logout();
+    navigate("/");
+  };
 
   return (
     <nav className="w-full bg-white border-b border-gray-200">
@@ -13,17 +62,115 @@ export function NavBar() {
         </Link>
 
         {currentUser ? (
-          <div className="flex items-center space-x-4">
-            <span className="text-sm font-medium text-[#26231E]">
-              {currentUser.name}
-            </span>
-            <button
-              type="button"
-              onClick={logout}
-              className="px-6 py-2.5 rounded-full border border-[#75716B] text-[#26231E] text-sm font-medium hover:bg-gray-50 transition-colors"
-            >
-              Log out
-            </button>
+          <div ref={dropdownRef} className="flex items-center gap-4 relative">
+            {/* ปุ่มกระดิ่ง Notification */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNotiOpen((prev) => !prev);
+                  setIsMenuOpen(false);
+                }}
+                aria-label="Notifications"
+                className="w-10 h-10 rounded-full border border-[#DAD6D1] flex items-center justify-center text-[#43403B] hover:bg-[#F9F8F6] relative"
+              >
+                <Bell className="w-4 h-4" />
+                <span className="w-2 h-2 rounded-full bg-red-500 absolute top-2 right-2.5" />
+              </button>
+
+              {isNotiOpen && (
+                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-lg border border-[#EFEEEB] p-4 space-y-4 z-50">
+                  {mockNotifications.map((item) => (
+                    <div key={item.id} className="flex items-start gap-3">
+                      <img
+                        src={item.avatar}
+                        alt={item.name}
+                        className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+                      />
+                      <div className="text-xs leading-relaxed">
+                        <p className="text-[#43403B]">
+                          <span className="font-bold text-[#26231E]">
+                            {item.name}
+                          </span>{" "}
+                          {item.action}
+                        </p>
+                        <p className="text-[#F26419] mt-0.5">{item.time}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ปุ่มโปรไฟล์ + Dropdown Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen((prev) => !prev);
+                  setIsNotiOpen(false);
+                }}
+                className="flex items-center gap-2.5 hover:opacity-80"
+              >
+                {currentUser.avatar ? (
+                  <img
+                    src={currentUser.avatar}
+                    alt={currentUser.name}
+                    className="w-9 h-9 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-[#DAD6D1] flex items-center justify-center text-[#75716B]">
+                    <User className="w-5 h-5" />
+                  </div>
+                )}
+                <span className="text-sm font-medium text-[#43403B] hidden sm:inline">
+                  {currentUser.name}
+                </span>
+                <ChevronDown className="w-4 h-4 text-[#75716B]" />
+              </button>
+
+              {isMenuOpen && (
+                <div className="absolute right-0 mt-3 w-52 bg-white rounded-xl shadow-lg border border-[#EFEEEB] py-2 z-50">
+                  <Link
+                    to="/profile"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#43403B] hover:bg-[#F9F8F6]"
+                  >
+                    <User className="w-4 h-4 text-[#75716B]" />
+                    <span>Profile</span>
+                  </Link>
+
+                  <Link
+                    to="/reset-password"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#43403B] hover:bg-[#F9F8F6]"
+                  >
+                    <RotateCcw className="w-4 h-4 text-[#75716B]" />
+                    <span>Reset password</span>
+                  </Link>
+
+                  <Link
+                    to="/admin"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#43403B] hover:bg-[#F9F8F6]"
+                  >
+                    <SquareArrowOutUpRight className="w-4 h-4 text-[#75716B]" />
+                    <span>Admin panel</span>
+                  </Link>
+
+                  <hr className="my-1.5 border-[#EFEEEB]" />
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#43403B] hover:bg-[#F9F8F6] text-left"
+                  >
+                    <LogOut className="w-4 h-4 text-[#75716B]" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex items-center space-x-3">

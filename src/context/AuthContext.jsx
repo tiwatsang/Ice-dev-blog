@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
       username: username.trim(),
       email: email.trim().toLowerCase(),
       password,
+      avatar: "",
     };
 
     const updatedUsers = [...users, newUser];
@@ -71,8 +72,65 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("blog_current_user");
   };
 
+  // อัปเดตข้อมูลโปรไฟล์ (Name, Username, Avatar)
+  const updateProfile = ({ name, username, avatar }) => {
+    if (!currentUser) return { success: false, message: "Not logged in" };
+
+    const usernameExists = users.some(
+      (u) =>
+        u.id !== currentUser.id &&
+        u.username.toLowerCase() === username.trim().toLowerCase()
+    );
+    if (usernameExists) {
+      return { success: false, message: "Username is already taken" };
+    }
+
+    const updatedUser = {
+      ...currentUser,
+      name: name.trim(),
+      username: username.trim(),
+      avatar: avatar ?? currentUser.avatar,
+    };
+
+    const updatedUsers = users.map((u) =>
+      u.id === currentUser.id ? updatedUser : u
+    );
+
+    setUsers(updatedUsers);
+    setCurrentUser(updatedUser);
+    localStorage.setItem("blog_users", JSON.stringify(updatedUsers));
+    localStorage.setItem("blog_current_user", JSON.stringify(updatedUser));
+    return { success: true, user: updatedUser };
+  };
+
+  // เปลี่ยนรหัสผ่าน (เช็กรหัสผ่านเดิมก่อนอัปเดต)
+  const changePassword = ({ currentPassword, newPassword }) => {
+    if (!currentUser) return { success: false, message: "Not logged in" };
+
+    if (currentUser.password !== currentPassword) {
+      return { success: false, message: "Current password is incorrect" };
+    }
+
+    const updatedUser = {
+      ...currentUser,
+      password: newPassword,
+    };
+
+    const updatedUsers = users.map((u) =>
+      u.id === currentUser.id ? updatedUser : u
+    );
+
+    setUsers(updatedUsers);
+    setCurrentUser(updatedUser);
+    localStorage.setItem("blog_users", JSON.stringify(updatedUsers));
+    localStorage.setItem("blog_current_user", JSON.stringify(updatedUser));
+    return { success: true };
+  };
+
   return (
-    <AuthContext.Provider value={{ currentUser, signUp, login, logout }}>
+    <AuthContext.Provider
+      value={{ currentUser, signUp, login, logout, updateProfile, changePassword }}
+    >
       {children}
     </AuthContext.Provider>
   );
